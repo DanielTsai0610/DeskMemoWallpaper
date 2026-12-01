@@ -138,7 +138,7 @@ namespace DeskMemoWallpaper
 
             root.Children.Add(new TextBlock
             {
-                Text = "點任一列可插入範例 · 點記事外或按 Esc 立即套用樣式",
+                Text = "點任一列可插入範例 · Ctrl+滾輪縮放 · 按住中鍵拖曳平移",
                 FontFamily = ThemeManager.PrimaryFont,
                 FontSize = 10.5,
                 Foreground = palette.TextMuted,

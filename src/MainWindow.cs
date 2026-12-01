@@ -871,6 +871,10 @@ namespace DeskMemoWallpaper
         private void ApplyWallpaperAndTheme()
         {
             _palette = ThemeManager.BuildPalette(_data.Settings.DarkMode, _data.Settings.CardOpacity, _data.Settings.UiStyle);
+            if (Application.Current != null)
+                ThemeManager.ApplyScrollBarTheme(Application.Current.Resources, _palette);
+            else
+                ThemeManager.ApplyScrollBarTheme(this.Resources, _palette);
             _rootGrid.Background = ThemeManager.BuildWallpaperBrush(_data.Settings);
             _leftCol.Width = new GridLength(_data.Settings.PanelWidth);
             _rightCol.Width = new GridLength(_data.Settings.PanelWidth);

@@ -278,6 +278,7 @@ namespace DeskMemoWallpaper
         public bool BorderlessStyle { get; set; }
         public string UiStyle { get; set; } // LiquidGlass, Borderless, ClassicCard
         public int StyleVersion { get; set; }
+        public double NoteZoom { get; set; }
 
         // Bottom-Center App Bar
         public bool ShowAppBar { get; set; }
@@ -306,6 +307,7 @@ namespace DeskMemoWallpaper
             BorderlessStyle = false;
             UiStyle = "LiquidGlass";
             StyleVersion = 3;
+            NoteZoom = 1.0;
             ShowAppBar = true;
             AppBarAutoPopulated = false;
             MonitorDeviceName = "";

@@ -609,6 +609,51 @@ namespace DeskMemoWallpaper
                 zTestWin.RestoreToDesktop(false);
                 zTestWin.Close();
 
+                // Custom Liquid-Glass ScrollBar theme check (Code 33)
+                ResourceDictionary scrollRes = new ResourceDictionary();
+                ThemePalette scrollDark = ThemeManager.BuildPalette(true, 0.85, "LiquidGlass");
+                ThemePalette scrollLight = ThemeManager.BuildPalette(false, 0.85, "LiquidGlass");
+                ThemeManager.ApplyScrollBarTheme(scrollRes, scrollDark);
+                if (!scrollRes.Contains("DeskScrollThemeInstalled")
+                    || !(scrollRes["DeskScrollThumbIdle"] is System.Windows.Media.SolidColorBrush))
+                    return 33;
+                if (scrollRes[typeof(System.Windows.Controls.Primitives.ScrollBar)] == null
+                    || scrollRes[typeof(System.Windows.Controls.ScrollViewer)] == null)
+                {
+                    bool foundSb = false;
+                    bool foundSv = false;
+                    for (int di = 0; di < scrollRes.MergedDictionaries.Count; di++)
+                    {
+                        ResourceDictionary md = scrollRes.MergedDictionaries[di];
+                        if (md.Contains(typeof(System.Windows.Controls.Primitives.ScrollBar))) foundSb = true;
+                        if (md.Contains(typeof(System.Windows.Controls.ScrollViewer))) foundSv = true;
+                    }
+                    if (!foundSb || !foundSv) return 33;
+                }
+                ThemeManager.ApplyScrollBarTheme(scrollRes, scrollLight);
+                if (!(scrollRes["DeskScrollThumbIdle"] is System.Windows.Media.SolidColorBrush))
+                    return 33;
+
+                // NoteZoom normalization, persistence & zoomed preview layout check (Code 34)
+                AppData nzBad = new AppData();
+                nzBad.Settings.NoteZoom = 0.0;
+                DataStore.Normalize(nzBad);
+                if (Math.Abs(nzBad.Settings.NoteZoom - 1.0) > 0.001)
+                    return 34;
+
+                d.Settings.NoteZoom = 1.5;
+                DataStore.Save(d);
+                AppData nzReloaded = DataStore.Load();
+                if (Math.Abs(nzReloaded.Settings.NoteZoom - 1.5) > 0.001)
+                    return 34;
+                MainWindow zoomWin = new MainWindow(nzReloaded, true);
+                zoomWin.Measure(new System.Windows.Size(1600, 900));
+                zoomWin.Arrange(new Rect(0, 0, 1600, 900));
+                zoomWin.UpdateLayout();
+                zoomWin.Close();
+                d.Settings.NoteZoom = 1.0;
+                DataStore.Save(d);
+
                 TodoItem revItem = new TodoItem { Title = "rev", StartDate = "2026-12-06", DueDate = "2026-12-01" };
                 revItem.NormalizeDateRange();
                 if (revItem.StartDate != "2026-12-01" || revItem.DueDate != "2026-12-06")

@@ -342,7 +342,7 @@ namespace DeskMemoWallpaper
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
-            _agendaListPanel = new StackPanel();
+            _agendaListPanel = new StackPanel { Margin = new Thickness(0, 0, 4, 0) };
             sv.Content = _agendaListPanel;
             Grid.SetRow(sv, 2);
             root.Children.Add(sv);

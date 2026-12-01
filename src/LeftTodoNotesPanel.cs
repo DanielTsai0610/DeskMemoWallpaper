@@ -74,11 +74,24 @@ namespace DeskMemoWallpaper
         private Button _noteHelpBtn;
         private Button _renameNoteBtn;
         private Button _deleteNoteBtn;
+        private Button _noteZoomBadge;
         private Button _noteModeBtn;
         private bool _noteEditMode = false;
         private bool _noteGuideOpen = false;
         private bool _suppressNoteTextChanged = false;
         private DispatcherTimer _noteSaveTimer;
+        private DispatcherTimer _noteZoomSaveTimer;
+        private bool _isPanningNote = false;
+        private bool _panMoved = false;
+        private Point _panStartPoint;
+        private double _panStartH;
+        private double _panStartV;
+        private ScrollViewer _panTargetScroll;
+        private Cursor _panPrevCursor;
+
+        private const double MinNoteZoom = 0.70;
+        private const double MaxNoteZoom = 2.50;
+        private const double NoteZoomStep = 0.10;
 
         private static readonly string[] WeekdayNamesZh = { "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六" };
 
@@ -104,6 +117,16 @@ namespace DeskMemoWallpaper
                 _noteSaveTimer.Stop();
                 PersistActiveNote();
                 _noteSavedLabel.Text = "已自動儲存";
+            };
+
+            _noteZoomSaveTimer = new DispatcherTimer();
+            _noteZoomSaveTimer.Interval = TimeSpan.FromMilliseconds(400);
+            _noteZoomSaveTimer.Tick += delegate
+            {
+                _noteZoomSaveTimer.Stop();
+                _saveCallback();
+                if (_noteSavedLabel != null && _noteSavedLabel.Text != "輸入中...")
+                    _noteSavedLabel.Text = "已自動儲存";
             };
 
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Editorial Clock
@@ -532,7 +555,7 @@ namespace DeskMemoWallpaper
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
-            _todoListPanel = new StackPanel();
+            _todoListPanel = new StackPanel { Margin = new Thickness(0, 0, 4, 0) };
             sv.Content = _todoListPanel;
             Grid.SetRow(sv, 3);
             root.Children.Add(sv);
@@ -627,7 +650,11 @@ namespace DeskMemoWallpaper
                 Margin = new Thickness(4, 2, 0, 0)
             };
 
-            _notePreviewPanel = new StackPanel();
+            _notePreviewPanel = new StackPanel
+            {
+                Background = Brushes.Transparent,
+                Margin = new Thickness(0, 0, 4, 0)
+            };
             _notePreviewScroll = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -635,6 +662,17 @@ namespace DeskMemoWallpaper
                 Background = Brushes.Transparent,
                 Cursor = Cursors.IBeam,
                 Content = _notePreviewPanel
+            };
+            _notePreviewScroll.SizeChanged += delegate
+            {
+                if (_notePreviewPanel == null) return;
+                double z = GetNoteZoom();
+                if (z > 1.005 && _notePreviewScroll.ActualWidth > 40)
+                {
+                    double targetW = Math.Max(180.0, _notePreviewScroll.ActualWidth - 14.0);
+                    if (double.IsNaN(_notePreviewPanel.Width) || Math.Abs(_notePreviewPanel.Width - targetW) > 1.5)
+                        _notePreviewPanel.Width = targetW;
+                }
             };
             _notePreviewScroll.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
             {
@@ -665,15 +703,33 @@ namespace DeskMemoWallpaper
             _noteEditorBox.LostKeyboardFocus += delegate
             {
                 if (_noteGuideOpen || !_noteEditMode) return;
-                if ((_noteModeBtn != null && _noteModeBtn.IsMouseOver) || (_noteHelpBtn != null && _noteHelpBtn.IsMouseOver))
+                if ((_noteModeBtn != null && _noteModeBtn.IsMouseOver)
+                    || (_noteHelpBtn != null && _noteHelpBtn.IsMouseOver)
+                    || (_noteZoomBadge != null && _noteZoomBadge.IsMouseOver))
                     return;
                 ExitNoteEditMode();
             };
             _noteEditorBox.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
-                if (e.Key == Key.Escape || (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control))
+                bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+                if (e.Key == Key.Escape || (e.Key == Key.Enter && ctrl))
                 {
                     ExitNoteEditMode();
+                    e.Handled = true;
+                }
+                else if (ctrl && (e.Key == Key.D0 || e.Key == Key.NumPad0))
+                {
+                    ResetNoteZoom();
+                    e.Handled = true;
+                }
+                else if (ctrl && (e.Key == Key.OemPlus || e.Key == Key.Add))
+                {
+                    StepNoteZoom(NoteZoomStep, null);
+                    e.Handled = true;
+                }
+                else if (ctrl && (e.Key == Key.OemMinus || e.Key == Key.Subtract))
+                {
+                    StepNoteZoom(-NoteZoomStep, null);
                     e.Handled = true;
                 }
             };
@@ -693,6 +749,82 @@ namespace DeskMemoWallpaper
             editorWrap.Children.Add(_noteEditorBox);
             editorWrap.Children.Add(_noteGuideScroll);
             _noteEditorBorder.Child = editorWrap;
+
+            _noteEditorBorder.PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e)
+            {
+                if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && !_noteGuideOpen)
+                {
+                    e.Handled = true;
+                    double delta = e.Delta > 0 ? NoteZoomStep : -NoteZoomStep;
+                    Point? anchor = (!_noteEditMode && _notePreviewScroll != null)
+                        ? (Point?)e.GetPosition(_notePreviewScroll)
+                        : null;
+                    StepNoteZoom(delta, anchor);
+                }
+            };
+            _noteEditorBorder.PreviewMouseDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                if (e.ChangedButton == MouseButton.Middle && !_noteGuideOpen)
+                {
+                    ScrollViewer target = !_noteEditMode
+                        ? _notePreviewScroll
+                        : FindDescendantScrollViewer(_noteEditorBox);
+                    if (target != null)
+                    {
+                        _panTargetScroll = target;
+                        _panStartPoint = e.GetPosition(_noteEditorBorder);
+                        _panStartH = target.HorizontalOffset;
+                        _panStartV = target.VerticalOffset;
+                        _panPrevCursor = _noteEditorBorder.Cursor;
+                        _panMoved = false;
+                        _isPanningNote = true;
+                        _noteEditorBorder.Cursor = Cursors.ScrollAll;
+                        _noteEditorBorder.CaptureMouse();
+                        e.Handled = true;
+                    }
+                }
+            };
+            _noteEditorBorder.PreviewMouseMove += delegate(object s, MouseEventArgs e)
+            {
+                if (!_isPanningNote || _panTargetScroll == null) return;
+                if (e.MiddleButton != MouseButtonState.Pressed)
+                {
+                    EndNotePan(false);
+                    return;
+                }
+                Point cur = e.GetPosition(_noteEditorBorder);
+                double dx = cur.X - _panStartPoint.X;
+                double dy = cur.Y - _panStartPoint.Y;
+                if (Math.Abs(dx) > 2.5 || Math.Abs(dy) > 2.5)
+                    _panMoved = true;
+                if (_panTargetScroll.ScrollableWidth > 0)
+                {
+                    double nextH = Math.Max(0.0, Math.Min(_panTargetScroll.ScrollableWidth, _panStartH - dx));
+                    _panTargetScroll.ScrollToHorizontalOffset(nextH);
+                }
+                if (_panTargetScroll.ScrollableHeight > 0)
+                {
+                    double nextV = Math.Max(0.0, Math.Min(_panTargetScroll.ScrollableHeight, _panStartV - dy));
+                    _panTargetScroll.ScrollToVerticalOffset(nextV);
+                }
+                e.Handled = true;
+            };
+            _noteEditorBorder.PreviewMouseUp += delegate(object s, MouseButtonEventArgs e)
+            {
+                if (_isPanningNote && e.ChangedButton == MouseButton.Middle)
+                {
+                    if (!_panMoved && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                        ResetNoteZoom();
+                    EndNotePan(true);
+                    e.Handled = true;
+                }
+            };
+            _noteEditorBorder.LostMouseCapture += delegate
+            {
+                if (_isPanningNote)
+                    EndNotePan(false);
+            };
+
             Grid.SetRow(_noteEditorBorder, 2);
             root.Children.Add(_noteEditorBorder);
 
@@ -719,6 +851,13 @@ namespace DeskMemoWallpaper
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
+            _noteZoomBadge = ThemeManager.CreateFlatButton("100%", Brushes.Transparent, Brushes.Gray, 10.5, new Thickness(6, 2, 6, 2), 7);
+            _noteZoomBadge.Focusable = false;
+            _noteZoomBadge.Margin = new Thickness(0, 0, 6, 0);
+            _noteZoomBadge.Visibility = Visibility.Collapsed;
+            _noteZoomBadge.ToolTip = "點擊重設為 100% 縮放（Ctrl+滾輪縮放 · 按住中鍵拖曳平移）";
+            _noteZoomBadge.Click += delegate { ResetNoteZoom(); };
+
             _noteModeBtn = ThemeManager.CreateFlatButton("✎ 編輯", Brushes.Transparent, Brushes.Gray, 10.5, new Thickness(7, 2, 7, 2), 7);
             _noteModeBtn.Focusable = false;
             _noteModeBtn.ToolTip = "切換編輯 / 樣式預覽模式 (Esc 可完成編輯)";
@@ -740,6 +879,7 @@ namespace DeskMemoWallpaper
                 }
             };
             footerRight.Children.Add(_noteSavedLabel);
+            footerRight.Children.Add(_noteZoomBadge);
             footerRight.Children.Add(_noteModeBtn);
             DockPanel.SetDock(footerRight, Dock.Right);
 
@@ -896,6 +1036,11 @@ namespace DeskMemoWallpaper
             _notePlaceholder.Foreground = p.TextMuted;
             _noteMetaText.Foreground = p.TextMuted;
             _noteSavedLabel.Foreground = p.TextMuted;
+            if (_noteZoomBadge != null)
+            {
+                _noteZoomBadge.Background = p.PillBg;
+                _noteZoomBadge.Foreground = p.IosBlue;
+            }
             if (_noteModeBtn != null)
             {
                 _noteModeBtn.Background = p.PillBg;
@@ -918,6 +1063,7 @@ namespace DeskMemoWallpaper
             RefreshQuickAddToggles();
             UpdateLinkedDateLabel();
             RefreshAll();
+            ApplyNoteZoom();
         }
 
         public void RefreshAll()
@@ -1350,6 +1496,144 @@ namespace DeskMemoWallpaper
             RenderActiveNotePreview();
             UpdateNoteSurfaceState();
             UpdateNoteMeta();
+            ApplyNoteZoom();
+        }
+
+        public double GetNoteZoom()
+        {
+            if (_data == null || _data.Settings == null) return 1.0;
+            double z = _data.Settings.NoteZoom;
+            if (double.IsNaN(z) || z < MinNoteZoom || z > MaxNoteZoom)
+                return 1.0;
+            return z;
+        }
+
+        public void ApplyNoteZoom()
+        {
+            double z = GetNoteZoom();
+            if (_noteEditorBox != null)
+                _noteEditorBox.FontSize = Math.Round(13.5 * z, 1);
+            if (_notePlaceholder != null)
+                _notePlaceholder.FontSize = Math.Round(13.0 * z, 1);
+
+            if (_notePreviewPanel != null && _notePreviewScroll != null)
+            {
+                if (Math.Abs(z - 1.0) < 0.005)
+                {
+                    _notePreviewPanel.LayoutTransform = Transform.Identity;
+                    _notePreviewPanel.Width = double.NaN;
+                    _notePreviewScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+                }
+                else if (z > 1.0)
+                {
+                    double panelW = (_data != null && _data.Settings != null) ? _data.Settings.PanelWidth : 375.0;
+                    double baseW = _notePreviewScroll.ActualWidth > 40
+                        ? (_notePreviewScroll.ActualWidth - 14.0)
+                        : Math.Max(220.0, panelW - 78.0);
+                    _notePreviewPanel.Width = Math.Max(180.0, baseW);
+                    ScaleTransform st = new ScaleTransform(z, z);
+                    st.Freeze();
+                    _notePreviewPanel.LayoutTransform = st;
+                    _notePreviewScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+                }
+                else
+                {
+                    _notePreviewPanel.Width = double.NaN;
+                    ScaleTransform st = new ScaleTransform(z, z);
+                    st.Freeze();
+                    _notePreviewPanel.LayoutTransform = st;
+                    _notePreviewScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+                }
+            }
+
+            int pct = (int)Math.Round(z * 100.0);
+            if (_noteZoomBadge != null)
+            {
+                _noteZoomBadge.Content = pct + "%";
+                _noteZoomBadge.Visibility = pct == 100 ? Visibility.Collapsed : Visibility.Visible;
+            }
+        }
+
+        public void StepNoteZoom(double delta, Point? viewportAnchor)
+        {
+            double target = Math.Round(GetNoteZoom() + delta, 2);
+            SetNoteZoom(target, viewportAnchor, true);
+        }
+
+        public void ResetNoteZoom()
+        {
+            SetNoteZoom(1.0, null, true);
+            if (_notePreviewScroll != null)
+                _notePreviewScroll.ScrollToHorizontalOffset(0);
+        }
+
+        public void SetNoteZoom(double targetZoom, Point? viewportAnchor, bool scheduleSave)
+        {
+            if (_data == null || _data.Settings == null) return;
+            double oldZ = GetNoteZoom();
+            double newZ = Math.Round(Math.Max(MinNoteZoom, Math.Min(MaxNoteZoom, targetZoom)), 2);
+            if (Math.Abs(newZ - 1.0) < 0.015)
+                newZ = 1.0;
+
+            bool anchorActive = viewportAnchor.HasValue && !_noteEditMode && _notePreviewScroll != null;
+            double contentX = 0.0;
+            double contentY = 0.0;
+            Point anchorPt = new Point(0, 0);
+            if (anchorActive)
+            {
+                anchorPt = viewportAnchor.Value;
+                contentX = (_notePreviewScroll.HorizontalOffset + anchorPt.X) / oldZ;
+                contentY = (_notePreviewScroll.VerticalOffset + anchorPt.Y) / oldZ;
+            }
+
+            _data.Settings.NoteZoom = newZ;
+            ApplyNoteZoom();
+
+            if (anchorActive && Math.Abs(newZ - oldZ) > 0.001)
+            {
+                _notePreviewScroll.UpdateLayout();
+                double nextH = Math.Max(0.0, Math.Min(_notePreviewScroll.ScrollableWidth, contentX * newZ - anchorPt.X));
+                double nextV = Math.Max(0.0, Math.Min(_notePreviewScroll.ScrollableHeight, contentY * newZ - anchorPt.Y));
+                _notePreviewScroll.ScrollToHorizontalOffset(nextH);
+                _notePreviewScroll.ScrollToVerticalOffset(nextV);
+            }
+
+            if (scheduleSave)
+            {
+                if (_noteSavedLabel != null)
+                    _noteSavedLabel.Text = string.Format("縮放 {0}%", (int)Math.Round(newZ * 100.0));
+                if (_noteZoomSaveTimer != null)
+                {
+                    _noteZoomSaveTimer.Stop();
+                    _noteZoomSaveTimer.Start();
+                }
+            }
+        }
+
+        private static ScrollViewer FindDescendantScrollViewer(DependencyObject root)
+        {
+            if (root == null) return null;
+            if (root is ScrollViewer) return (ScrollViewer)root;
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                ScrollViewer found = FindDescendantScrollViewer(VisualTreeHelper.GetChild(root, i));
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private void EndNotePan(bool releaseCapture)
+        {
+            _isPanningNote = false;
+            _panMoved = false;
+            _panTargetScroll = null;
+            if (_noteEditorBorder != null)
+            {
+                _noteEditorBorder.Cursor = _panPrevCursor;
+                if (releaseCapture && _noteEditorBorder.IsMouseCaptured)
+                    _noteEditorBorder.ReleaseMouseCapture();
+            }
         }
 
         private void PersistActiveNote()

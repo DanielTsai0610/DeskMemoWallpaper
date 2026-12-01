@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
@@ -231,6 +232,98 @@ namespace DeskMemoWallpaper
         private static DropShadowEffect _glassShadowLight;
         private static DropShadowEffect _cardShadow;
         private static readonly Dictionary<double, ControlTemplate> _flatButtonTemplates = new Dictionary<double, ControlTemplate>();
+
+        private const string ScrollBarThemeXaml =
+            "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" +
+            "<Style x:Key=\"DeskScrollPageButtonStyle\" TargetType=\"{x:Type RepeatButton}\">" +
+            "<Setter Property=\"OverridesDefaultStyle\" Value=\"True\" />" +
+            "<Setter Property=\"Background\" Value=\"Transparent\" />" +
+            "<Setter Property=\"Focusable\" Value=\"False\" />" +
+            "<Setter Property=\"IsTabStop\" Value=\"False\" />" +
+            "<Setter Property=\"Template\"><Setter.Value><ControlTemplate TargetType=\"{x:Type RepeatButton}\"><Border Background=\"Transparent\" /></ControlTemplate></Setter.Value></Setter>" +
+            "</Style>" +
+            "<Style x:Key=\"DeskScrollThumbStyle\" TargetType=\"{x:Type Thumb}\">" +
+            "<Setter Property=\"OverridesDefaultStyle\" Value=\"True\" />" +
+            "<Setter Property=\"IsTabStop\" Value=\"False\" />" +
+            "<Setter Property=\"Template\"><Setter.Value><ControlTemplate TargetType=\"{x:Type Thumb}\">" +
+            "<Border x:Name=\"ThumbPill\" CornerRadius=\"3\" BorderThickness=\"0.75\" Background=\"{DynamicResource DeskScrollThumbIdle}\" BorderBrush=\"{DynamicResource DeskScrollThumbBorder}\" SnapsToDevicePixels=\"True\" />" +
+            "<ControlTemplate.Triggers>" +
+            "<Trigger Property=\"IsMouseOver\" Value=\"True\"><Setter TargetName=\"ThumbPill\" Property=\"Background\" Value=\"{DynamicResource DeskScrollThumbHover}\" /><Setter TargetName=\"ThumbPill\" Property=\"BorderBrush\" Value=\"{DynamicResource DeskScrollThumbHoverBorder}\" /></Trigger>" +
+            "<Trigger Property=\"IsDragging\" Value=\"True\"><Setter TargetName=\"ThumbPill\" Property=\"Background\" Value=\"{DynamicResource DeskScrollThumbDrag}\" /><Setter TargetName=\"ThumbPill\" Property=\"BorderBrush\" Value=\"{DynamicResource DeskScrollThumbHoverBorder}\" /></Trigger>" +
+            "</ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>" +
+            "</Style>" +
+            "<ControlTemplate x:Key=\"DeskVerticalScrollBar\" TargetType=\"{x:Type ScrollBar}\">" +
+            "<Grid x:Name=\"Root\" Background=\"Transparent\" SnapsToDevicePixels=\"True\">" +
+            "<Border x:Name=\"TrackBg\" Margin=\"1,3,1,3\" CornerRadius=\"4\" Background=\"Transparent\" />" +
+            "<Track x:Name=\"PART_Track\" IsDirectionReversed=\"True\" Margin=\"2,4,2,4\">" +
+            "<Track.DecreaseRepeatButton><RepeatButton Style=\"{StaticResource DeskScrollPageButtonStyle}\" Command=\"ScrollBar.PageUpCommand\" /></Track.DecreaseRepeatButton>" +
+            "<Track.Thumb><Thumb Style=\"{StaticResource DeskScrollThumbStyle}\" MinHeight=\"28\" /></Track.Thumb>" +
+            "<Track.IncreaseRepeatButton><RepeatButton Style=\"{StaticResource DeskScrollPageButtonStyle}\" Command=\"ScrollBar.PageDownCommand\" /></Track.IncreaseRepeatButton>" +
+            "</Track></Grid>" +
+            "<ControlTemplate.Triggers><Trigger Property=\"IsMouseOver\" Value=\"True\"><Setter TargetName=\"TrackBg\" Property=\"Background\" Value=\"{DynamicResource DeskScrollTrackHover}\" /></Trigger></ControlTemplate.Triggers>" +
+            "</ControlTemplate>" +
+            "<ControlTemplate x:Key=\"DeskHorizontalScrollBar\" TargetType=\"{x:Type ScrollBar}\">" +
+            "<Grid x:Name=\"Root\" Background=\"Transparent\" SnapsToDevicePixels=\"True\">" +
+            "<Border x:Name=\"TrackBg\" Margin=\"3,1,3,1\" CornerRadius=\"4\" Background=\"Transparent\" />" +
+            "<Track x:Name=\"PART_Track\" IsDirectionReversed=\"False\" Margin=\"4,2,4,2\">" +
+            "<Track.DecreaseRepeatButton><RepeatButton Style=\"{StaticResource DeskScrollPageButtonStyle}\" Command=\"ScrollBar.PageLeftCommand\" /></Track.DecreaseRepeatButton>" +
+            "<Track.Thumb><Thumb Style=\"{StaticResource DeskScrollThumbStyle}\" MinWidth=\"28\" /></Track.Thumb>" +
+            "<Track.IncreaseRepeatButton><RepeatButton Style=\"{StaticResource DeskScrollPageButtonStyle}\" Command=\"ScrollBar.PageRightCommand\" /></Track.IncreaseRepeatButton>" +
+            "</Track></Grid>" +
+            "<ControlTemplate.Triggers><Trigger Property=\"IsMouseOver\" Value=\"True\"><Setter TargetName=\"TrackBg\" Property=\"Background\" Value=\"{DynamicResource DeskScrollTrackHover}\" /></Trigger></ControlTemplate.Triggers>" +
+            "</ControlTemplate>" +
+            "<Style TargetType=\"{x:Type ScrollBar}\">" +
+            "<Setter Property=\"OverridesDefaultStyle\" Value=\"True\" />" +
+            "<Setter Property=\"Stylus.IsFlicksEnabled\" Value=\"False\" />" +
+            "<Setter Property=\"Background\" Value=\"Transparent\" />" +
+            "<Setter Property=\"Width\" Value=\"10\" />" +
+            "<Setter Property=\"MinWidth\" Value=\"10\" />" +
+            "<Setter Property=\"Template\" Value=\"{StaticResource DeskVerticalScrollBar}\" />" +
+            "<Style.Triggers><Trigger Property=\"Orientation\" Value=\"Horizontal\">" +
+            "<Setter Property=\"Width\" Value=\"Auto\" /><Setter Property=\"MinWidth\" Value=\"0\" />" +
+            "<Setter Property=\"Height\" Value=\"10\" /><Setter Property=\"MinHeight\" Value=\"10\" />" +
+            "<Setter Property=\"Template\" Value=\"{StaticResource DeskHorizontalScrollBar}\" />" +
+            "</Trigger></Style.Triggers></Style>" +
+            "<Style TargetType=\"{x:Type ScrollViewer}\">" +
+            "<Setter Property=\"Template\"><Setter.Value><ControlTemplate TargetType=\"{x:Type ScrollViewer}\">" +
+            "<Grid x:Name=\"Grid\" Background=\"{TemplateBinding Background}\">" +
+            "<Grid.ColumnDefinitions><ColumnDefinition Width=\"*\" /><ColumnDefinition Width=\"Auto\" /></Grid.ColumnDefinitions>" +
+            "<Grid.RowDefinitions><RowDefinition Height=\"*\" /><RowDefinition Height=\"Auto\" /></Grid.RowDefinitions>" +
+            "<ScrollContentPresenter x:Name=\"PART_ScrollContentPresenter\" Grid.Row=\"0\" Grid.Column=\"0\" Margin=\"{TemplateBinding Padding}\" CanContentScroll=\"{TemplateBinding CanContentScroll}\" CanHorizontallyScroll=\"False\" CanVerticallyScroll=\"False\" Content=\"{TemplateBinding Content}\" ContentTemplate=\"{TemplateBinding ContentTemplate}\" />" +
+            "<ScrollBar x:Name=\"PART_VerticalScrollBar\" Grid.Row=\"0\" Grid.Column=\"1\" Cursor=\"Arrow\" Maximum=\"{TemplateBinding ScrollableHeight}\" Minimum=\"0\" Visibility=\"{TemplateBinding ComputedVerticalScrollBarVisibility}\" Value=\"{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}\" ViewportSize=\"{TemplateBinding ViewportHeight}\" />" +
+            "<ScrollBar x:Name=\"PART_HorizontalScrollBar\" Grid.Row=\"1\" Grid.Column=\"0\" Orientation=\"Horizontal\" Cursor=\"Arrow\" Maximum=\"{TemplateBinding ScrollableWidth}\" Minimum=\"0\" Visibility=\"{TemplateBinding ComputedHorizontalScrollBarVisibility}\" Value=\"{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}\" ViewportSize=\"{TemplateBinding ViewportWidth}\" />" +
+            "</Grid></ControlTemplate></Setter.Value></Setter></Style>" +
+            "</ResourceDictionary>";
+
+        public static void ApplyScrollBarTheme(ResourceDictionary resources, ThemePalette p)
+        {
+            if (resources == null || p == null) return;
+            if (!resources.Contains("DeskScrollThemeInstalled"))
+            {
+                ResourceDictionary dict = (ResourceDictionary)XamlReader.Parse(ScrollBarThemeXaml);
+                resources.MergedDictionaries.Add(dict);
+                resources["DeskScrollThemeInstalled"] = true;
+            }
+
+            if (p.IsDark)
+            {
+                resources["DeskScrollThumbIdle"] = Freeze(Color.FromArgb(p.Borderless ? (byte)70 : (byte)92, 255, 255, 255));
+                resources["DeskScrollThumbHover"] = Freeze(Color.FromArgb(156, 255, 255, 255));
+                resources["DeskScrollThumbDrag"] = Freeze(Color.FromArgb(212, 255, 255, 255));
+                resources["DeskScrollThumbBorder"] = Freeze(Color.FromArgb(p.IsLiquidGlass ? (byte)58 : (byte)24, 255, 255, 255));
+                resources["DeskScrollThumbHoverBorder"] = Freeze(Color.FromArgb(p.IsLiquidGlass ? (byte)115 : (byte)48, 255, 255, 255));
+                resources["DeskScrollTrackHover"] = Freeze(Color.FromArgb(20, 255, 255, 255));
+            }
+            else
+            {
+                resources["DeskScrollThumbIdle"] = Freeze(Color.FromArgb(p.Borderless ? (byte)60 : (byte)78, 28, 32, 42));
+                resources["DeskScrollThumbHover"] = Freeze(Color.FromArgb(132, 28, 32, 42));
+                resources["DeskScrollThumbDrag"] = Freeze(Color.FromArgb(182, 28, 32, 42));
+                resources["DeskScrollThumbBorder"] = Freeze(Color.FromArgb(p.IsLiquidGlass ? (byte)72 : (byte)24, 255, 255, 255));
+                resources["DeskScrollThumbHoverBorder"] = Freeze(Color.FromArgb(p.IsLiquidGlass ? (byte)120 : (byte)45, 255, 255, 255));
+                resources["DeskScrollTrackHover"] = Freeze(Color.FromArgb(16, 20, 24, 34));
+            }
+        }
 
         public static DropShadowEffect CreateGlassShadow(bool isDark)
         {

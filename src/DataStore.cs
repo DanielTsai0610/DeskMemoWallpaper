@@ -155,6 +155,8 @@ namespace DeskMemoWallpaper
                 data.Settings.CardOpacity = 0.82;
             if (data.Settings.PanelWidth < 300 || data.Settings.PanelWidth > 540)
                 data.Settings.PanelWidth = 375;
+            if (double.IsNaN(data.Settings.NoteZoom) || data.Settings.NoteZoom < 0.70 || data.Settings.NoteZoom > 2.50)
+                data.Settings.NoteZoom = 1.0;
             if (string.IsNullOrEmpty(data.Settings.WallpaperMode))
                 data.Settings.WallpaperMode = "PhysicsToy";
             if (data.Notes.Count == 0)
