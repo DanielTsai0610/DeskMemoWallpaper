@@ -101,9 +101,9 @@ irm https://raw.githubusercontent.com/DanielTsai0610/DeskMemoWallpaper/main/inst
 
 ## 📱 手機隨身版 (PWA) ＋ GitHub Gist 雙向雲端同步
 
-出門在外電腦關機也能查看與編輯同份待辦、行程與筆記！手機版已內建託管於 GitHub Pages（**免自己架設伺服器**）：
+出門在外電腦關機也能查看與編輯同份待辦、行程與筆記！手機版已託管於 Netlify 全球 CDN（**免自己架設伺服器**）：
 
-👉 **手機直接開啟：** **`https://DanielTsai0610.github.io/DeskMemoWallpaper/`**
+👉 **手機直接開啟：** **`https://deskmemo.netlify.app/`**
 
 1. **取得私人 GitHub Token（只需一次，完全私密）**：
    - 登入你自己的 GitHub → **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)**。
@@ -112,7 +112,7 @@ irm https://raw.githubusercontent.com/DanielTsai0610/DeskMemoWallpaper/main/inst
    - 打開桌面頂部 **⚙ 設定 → ☁️ 手機雲端同步**，貼上你的 Token 後點 **「✨ 建立私密雲端」**（自動於你帳號建立僅自己可見的私密 Gist）。
    - 點 **「📋 複製手機配對碼」**（格式為 `dmw://gist_id|token`）。
 3. **手機加入主畫面 (PWA) 並配對**：
-   - 用手機瀏覽器打開 `https://DanielTsai0610.github.io/DeskMemoWallpaper/`：
+   - 用手機瀏覽器打開 `https://deskmemo.netlify.app/`：
      - **iPhone (Safari)**：點「分享」→ **「加入主畫面」**。
      - **Android (Chrome)**：點右上角選單 → **「安裝應用程式」**。
    - 切到手機版底部 **「☁ 同步」** 分頁 → 貼上配對碼點 **「配對」**，即刻開始電腦與手機雙向加密（HTTPS Private Gist）同步！

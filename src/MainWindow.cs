@@ -1420,12 +1420,12 @@ namespace DeskMemoWallpaper
             };
             Button openMobileBtn = ThemeManager.CreateFlatButton("📱 開啟手機版 (PWA)", _palette.PillBg, _palette.TextSecondary, 11.5, new Thickness(10, 6, 10, 6), 9);
             openMobileBtn.Margin = new Thickness(0, 0, 8, 6);
-            openMobileBtn.ToolTip = "開啟線上手機隨身版 (https://danieltsai0610.github.io/DeskMemoWallpaper/)，用手機掃描或開啟並貼上配對碼";
+            openMobileBtn.ToolTip = "開啟線上手機隨身版 (https://deskmemo.netlify.app/)，用手機掃描或開啟並貼上配對碼";
             openMobileBtn.Click += delegate
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo("https://danieltsai0610.github.io/DeskMemoWallpaper/")
+                    Process.Start(new ProcessStartInfo("https://deskmemo.netlify.app/")
                     {
                         UseShellExecute = true
                     });
