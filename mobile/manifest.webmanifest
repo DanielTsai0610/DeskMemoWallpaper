@@ -1,0 +1,25 @@
+{
+  "name": "DeskMemo 隨身桌面",
+  "short_name": "DeskMemo",
+  "description": "與 Windows 互動桌面同步的隨身待辦、日曆與隨手記事",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#EAE6DC",
+  "theme_color": "#EAE6DC",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

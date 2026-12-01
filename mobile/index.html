@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DeskMemo" />
+  <meta name="theme-color" content="#EAE6DC" id="themeColorMeta" />
+  <title>DeskMemo 隨身桌面</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header glass-surface">
+      <div class="brand-group">
+        <div class="calendar-mini-badge" id="headerDayBadge">1</div>
+        <div>
+          <h1 class="app-title">DeskMemo</h1>
+          <button type="button" class="sync-pill" id="syncStatusPill" title="檢視同步狀態">
+            <span class="sync-dot" id="syncDot"></span>
+            <span id="syncStatusText">本機離線</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn glass-btn" id="quickSyncBtn" title="立即同步" aria-label="立即同步">⟳</button>
+        <button type="button" class="icon-btn glass-btn" id="themeToggleBtn" title="切換深淺色" aria-label="切換深淺色">☀️</button>
+      </div>
+    </header>
+
+    <!-- Main Viewports -->
+    <main class="view-container">
+      <!-- TAB 1: TODOS -->
+      <section class="tab-view active" id="view-todos" aria-label="待辦項目">
+        <div class="glass-card hero-card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">待辦項目</h2>
+              <p class="section-subtitle" id="todoSummaryText">0 項待完成</p>
+            </div>
+            <button type="button" class="text-btn" id="clearCompletedBtn">清除已完成</button>
+          </div>
+
+          <form class="todo-add-form" id="todoAddForm">
+            <input type="text" id="todoInput" class="glass-input" placeholder="新增待辦事項..." autocomplete="off" />
+            <button type="button" class="toggle-chip" id="todoImportantToggle" title="標記重要">!</button>
+            <button type="button" class="toggle-chip" id="todoDateToggle" title="綁定今日或指定日期">📅</button>
+            <button type="submit" class="primary-btn">新增</button>
+          </form>
+
+          <div class="date-bind-row hidden" id="todoDateRow">
+            <div class="date-range-inputs">
+              <label for="todoStartDateInput">開始</label>
+              <input type="date" id="todoStartDateInput" class="glass-input compact date-field" />
+              <span class="date-sep">至</span>
+              <label for="todoDueDateInput">結束</label>
+              <input type="date" id="todoDueDateInput" class="glass-input compact date-field" />
+            </div>
+            <div class="date-range-actions">
+              <button type="button" class="text-btn" id="todoRangePreset3">+3天</button>
+              <button type="button" class="text-btn" id="todoRangePreset5">+5天</button>
+              <button type="button" class="text-btn" id="todoClearDateBtn">不限</button>
+            </div>
+          </div>
+
+          <div class="filter-bar" id="todoFilters">
+            <button type="button" class="filter-pill active" data-filter="all">全部</button>
+            <button type="button" class="filter-pill" data-filter="open">未完成</button>
+            <button type="button" class="filter-pill" data-filter="today">今日</button>
+            <button type="button" class="filter-pill" data-filter="done">已完成</button>
+          </div>
+        </div>
+
+        <div class="list-stack" id="todoList"></div>
+      </section>
+
+      <!-- TAB 2: CALENDAR -->
+      <section class="tab-view" id="view-calendar" aria-label="日曆">
+        <div class="glass-card calendar-card">
+          <div class="cal-header">
+            <div class="cal-month-group">
+              <span class="cal-year" id="calYearLabel">2026</span>
+              <h2 class="cal-month" id="calMonthLabel">12月</h2>
+            </div>
+            <div class="cal-nav">
+              <button type="button" class="glass-btn small-btn" id="calPrevBtn" aria-label="上個月">‹</button>
+              <button type="button" class="glass-btn small-btn today-btn" id="calTodayBtn">今天</button>
+              <button type="button" class="glass-btn small-btn" id="calNextBtn" aria-label="下個月">›</button>
+            </div>
+          </div>
+
+          <div class="cal-weekdays">
+            <span class="weekend">日</span>
+            <span>一</span>
+            <span>二</span>
+            <span>三</span>
+            <span>四</span>
+            <span>五</span>
+            <span class="weekend">六</span>
+          </div>
+
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+
+        <div class="glass-card agenda-card">
+          <div class="card-header">
+            <div>
+              <h3 class="section-title" id="selectedDateTitle">今日行程</h3>
+              <p class="section-subtitle" id="selectedDateSub"></p>
+            </div>
+            <button type="button" class="primary-btn small-btn" id="openAddEventBtn">+ 新增行程</button>
+          </div>
+
+          <form class="event-add-form hidden" id="eventAddForm">
+            <div class="event-form-row">
+              <input type="time" id="eventTimeInput" class="glass-input time-input" value="09:00" />
+              <input type="text" id="eventTitleInput" class="glass-input" placeholder="行程內容..." autocomplete="off" />
+            </div>
+            <div class="event-form-bottom">
+              <div class="color-dots" id="eventColorPicker">
+                <button type="button" class="color-dot active" data-color="red" aria-label="紅色"></button>
+                <button type="button" class="color-dot" data-color="orange" aria-label="橘色"></button>
+                <button type="button" class="color-dot" data-color="blue" aria-label="藍色"></button>
+                <button type="button" class="color-dot" data-color="green" aria-label="綠色"></button>
+                <button type="button" class="color-dot" data-color="purple" aria-label="紫色"></button>
+              </div>
+              <div class="event-form-actions">
+                <button type="button" class="text-btn" id="cancelEventBtn">取消</button>
+                <button type="submit" class="primary-btn small-btn">儲存</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="agenda-list" id="agendaList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: NOTES -->
+      <section class="tab-view" id="view-notes" aria-label="隨手記事">
+        <div class="glass-card notes-card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">隨手記事</h2>
+              <p class="section-subtitle" id="noteMetaText">自動儲存</p>
+            </div>
+            <button type="button" class="primary-btn small-btn" id="addNoteTabBtn">+ 新頁</button>
+          </div>
+
+          <div class="note-tabs-strip" id="noteTabsStrip"></div>
+
+          <div class="note-editor-bar">
+            <input type="text" id="noteTitleInput" class="glass-input note-title-input" placeholder="分頁標題" />
+            <button type="button" class="text-btn danger" id="deleteNoteBtn">刪除本頁</button>
+          </div>
+
+          <textarea id="noteContentArea" class="glass-textarea" placeholder="在這裡隨時記下靈感、摘要或待辦細節，會與電腦桌面同步..."></textarea>
+        </div>
+      </section>
+
+      <!-- TAB 4: SYNC & SETTINGS -->
+      <section class="tab-view" id="view-sync" aria-label="雲端同步">
+        <div class="glass-card sync-card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">跨裝置雲端同步</h2>
+              <p class="section-subtitle">透過私密 GitHub Gist 與電腦桌面雙向同步</p>
+            </div>
+          </div>
+
+          <div class="pairing-box">
+            <label for="pairingCodeInput" class="field-label">方式 A：一鍵貼上配對碼（最簡單）</label>
+            <p class="field-hint">在電腦版「⚙ 設定 → 📋 複製手機配對碼」，再貼到下方：</p>
+            <div class="pairing-row">
+              <input type="text" id="pairingCodeInput" class="glass-input" placeholder="dmw://gist_id|ghp_..." autocomplete="off" />
+              <button type="button" class="primary-btn" id="applyPairingBtn">配對</button>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="manual-sync-fields">
+            <label for="gistIdInput" class="field-label">方式 B：手動設定 Gist ID 與 Token</label>
+            <input type="text" id="gistIdInput" class="glass-input" placeholder="Gist ID" autocomplete="off" />
+            <input type="password" id="githubTokenInput" class="glass-input" placeholder="GitHub Personal Access Token (gist 權限)" autocomplete="off" />
+            <div class="sync-btn-row">
+              <button type="button" class="primary-btn" id="saveAndSyncBtn">儲存並立即同步</button>
+              <button type="button" class="glass-btn" id="disconnectSyncBtn">中斷連線</button>
+            </div>
+          </div>
+
+          <div class="sync-log-box" id="syncDetailBox">尚未設定雲端同步。</div>
+        </div>
+
+        <div class="glass-card install-tip-card">
+          <h3 class="section-title">📱 安裝到手機主畫面</h3>
+          <ul class="tip-list">
+            <li><strong>iPhone (Safari)</strong>：點下方「分享」圖示 → 選擇「加入主畫面」，即可像原生 App 全螢幕開啟。</li>
+            <li><strong>Android (Chrome)</strong>：點右上角選單 → 選擇「安裝應用程式」或「加到主畫面」。</li>
+            <li><strong>電腦不用開機</strong>：資料存於你的私密 GitHub Gist，出門在外用手機也能查看與新增，回到電腦會自動同步。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Liquid Glass Tab Bar -->
+    <nav class="bottom-nav glass-surface" aria-label="主要分頁">
+      <button type="button" class="nav-item active" data-tab="todos">
+        <span class="nav-icon">✓</span>
+        <span class="nav-label">待辦</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="calendar">
+        <span class="nav-icon">◫</span>
+        <span class="nav-label">日曆</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="notes">
+        <span class="nav-icon">✎</span>
+        <span class="nav-label">記事</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="sync">
+        <span class="nav-icon">☁</span>
+        <span class="nav-label">同步</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast hidden" id="toastBanner" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

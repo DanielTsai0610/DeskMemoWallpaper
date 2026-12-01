@@ -1,0 +1,7 @@
+dist/
+*.bak
+*.tmp
+*.log
+*.user
+.vs/
+Thumbs.db
